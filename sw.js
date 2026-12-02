@@ -12,14 +12,25 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('push', (event) => {
   let payload
-  try { payload = event.data?.json() } catch { return }
+  try {
+    payload = event.data?.json()
+  } catch {
+    return
+  }
   if (!Number.isSafeInteger(payload?.communication_id) || payload.communication_id < 1) return
-  event.waitUntil(self.registration.showNotification('Tienes una nueva comunicación', {
-    body: 'Ingresa a Mi espacio para consultarla.',
-    icon: new URL('icons/icon-192.png', self.registration.scope).href,
-    tag: 'communication-' + payload.communication_id,
-    data: { communicationId: payload.communication_id },
-  }))
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification('Tienes una nueva comunicación', {
+        body: 'Ingresa a Mi espacio para consultarla.',
+        icon: new URL('icons/icon-192.png', self.registration.scope).href,
+        tag: 'communication-' + payload.communication_id,
+        data: { communicationId: payload.communication_id },
+      }),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+        windows.forEach((client) => client.postMessage({ type: 'UCT_COMMUNICATION_AVAILABLE' }))
+      }),
+    ]),
+  )
 })
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
